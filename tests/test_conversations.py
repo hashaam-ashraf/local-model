@@ -1,3 +1,7 @@
+from sqlalchemy import func, select
+
+from app.models import Conversation, Message
+
 REFUND = "How long does a refund take?"
 
 
@@ -82,7 +86,7 @@ def test_untitled_conversation_is_titled_by_its_first_message(env):
     assert client.get(f"/v1/conversations/{named['id']}").json()["title"] == "Refunds"
 
 
-def test_users_see_only_their_own_conversations(env, as_user):
+def test_everyone_sees_only_their_own_conversations(env, as_user):
     client, llm, _ = env
     ann, bob = as_user("ann@example.com"), as_user("bob@example.com")
     mine = start(client, "Admin question")
@@ -91,16 +95,17 @@ def test_users_see_only_their_own_conversations(env, as_user):
 
     assert titles(client, ann) == (1, ["Ann question"])
     assert titles(client, bob) == (1, ["Bob question"])
-    assert titles(client) == (3, ["Admin question", "Ann question", "Bob question"])
+    assert titles(client) == (1, ["Admin question"])
 
     asked = len(llm.chats)
-    for other in [hers, mine]:
-        assert client.get(f"/v1/conversations/{other}", headers=bob).status_code == 404
-        assert send(client, other, "Hi", bob).status_code == 404
-        assert client.patch(f"/v1/conversations/{other}", json={"title": "x"}, headers=bob).status_code == 404
-        assert client.delete(f"/v1/conversations/{other}", headers=bob).status_code == 404
+    # A user cannot reach another user's or the admin's conversation, and neither can the admin reach a user's.
+    for other, headers in [(hers, bob), (mine, bob), (hers, client.headers)]:
+        assert client.get(f"/v1/conversations/{other}", headers=headers).status_code == 404
+        assert send(client, other, "Hi", headers).status_code == 404
+        assert client.patch(f"/v1/conversations/{other}", json={"title": "x"}, headers=headers).status_code == 404
+        assert client.delete(f"/v1/conversations/{other}", headers=headers).status_code == 404
     assert len(llm.chats) == asked
-    assert client.get(f"/v1/conversations/{hers}").json()["title"] == "Ann question"
+    assert client.get(f"/v1/conversations/{hers}", headers=ann).json()["title"] == "Ann question"
     assert client.get(f"/v1/conversations/{hers}", headers={"Authorization": ""}).status_code == 401
 
 
@@ -115,7 +120,7 @@ def test_rename_and_delete(env, as_user):
 
     assert client.delete(f"/v1/conversations/{conversation_id}", headers=ann).status_code == 204
     assert client.get(f"/v1/conversations/{conversation_id}", headers=ann).status_code == 404
-    assert titles(client) == (0, [])
+    assert titles(client, ann) == (0, [])
     missing = "00000000-0000-0000-0000-000000000000"
     assert send(client, missing, "Hi").status_code == 404
 
@@ -136,10 +141,11 @@ def test_conversations_are_listed_in_pages(env):
 def test_deleting_a_user_deletes_their_conversations(env, as_user):
     client, _, _ = env
     ann = as_user("ann@example.com")
-    conversation_id = start(client, "Ann question", ann)
+    start(client, "Ann question", ann)
     user_id = client.get("/v1/auth/me", headers=ann).json()["id"]
 
     assert client.delete(f"/v1/users/{user_id}").status_code == 204
 
-    assert titles(client) == (0, [])
-    assert client.get(f"/v1/conversations/{conversation_id}").status_code == 404
+    with client.app.state.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(Conversation)) == 0
+        assert db.scalar(select(func.count()).select_from(Message)) == 0

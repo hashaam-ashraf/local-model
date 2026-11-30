@@ -24,17 +24,19 @@ def allowed_models(settings: Settings) -> list[str]:
 
 
 def list_conversations(db: Session, user: User, page: int, page_size: int) -> dict:
-    """A user's own conversations, newest first; an admin gets everyone's."""
-    query = select(Conversation).order_by(Conversation.created_at.desc(), Conversation.id)
-    if user.role != ADMIN:
-        query = query.where(Conversation.user_id == user.id)
+    """The caller's own conversations, newest first. Admins too see only their own."""
+    query = (
+        select(Conversation)
+        .where(Conversation.user_id == user.id)
+        .order_by(Conversation.created_at.desc(), Conversation.id)
+    )
     return paginate(db, query, page, page_size, "conversations")
 
 
 def get_conversation(db: Session, user: User, conversation_id: UUID) -> Conversation:
     """Someone else's conversation is reported as missing, so ids cannot be probed."""
     conversation = db.get(Conversation, conversation_id)
-    if not conversation or (user.role != ADMIN and conversation.user_id != user.id):
+    if not conversation or conversation.user_id != user.id:
         raise HTTPException(404, "No such conversation")
     return conversation
 

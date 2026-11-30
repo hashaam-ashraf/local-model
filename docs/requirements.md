@@ -49,7 +49,7 @@ One self-hosted assistant that answers from our own documents without sending da
 ### Chat
 
 - A conversation belongs to the user who created it and is stored with all its messages. It is created empty, then messages are sent to it. The caller sends only the new message and the reply is streamed; the earlier messages are read from the database.
-- A user can list, read, rename and delete their own conversations. An admin can do the same with anyone's. Deleting a user deletes their conversations.
+- Everyone, admins included, can list, read, rename and delete only their own conversations. Deleting a user deletes their conversations.
 - A request may name some of the caller's tags to search only those; it can never reach files the caller's own tags do not.
 - Find the sections closest to the latest question among those the caller may see, and give the model only those sections, the system prompt and the conversation.
 - The model must answer only from those sections. When they do not contain the answer it says so and offers a handoff to a person.

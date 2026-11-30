@@ -92,8 +92,8 @@ docker compose exec api python -m scripts.reindex
 | `GET /v1/models` | The models a message may name, the default first |
 | `POST /v1/conversations` | Create an empty conversation. The body is optional: `{"title": "..."}`; without a title, the first message gives it one |
 | `POST /v1/conversations/<id>/messages` | Send a message. Body `{"message": "..."}`, plus an optional `"model"` from the list (anything else is a 422) and optional `"tags"` (tag ids) to search only those of the caller's tags. The reply streams as plain text. The earlier messages are read on the server, so the client sends only the new one |
-| `GET /v1/conversations` | The caller's conversations, newest first (`id`, `user_id`, `title`, `created_at`). An admin gets everyone's |
-| `GET /v1/conversations/<id>` | One conversation with its `messages`; each answer lists the `sources` it was given |
+| `GET /v1/conversations` | The caller's own conversations, newest first (`id`, `user_id`, `title`, `created_at`). Admins too get only their own |
+| `GET /v1/conversations/<id>` | One of the caller's conversations with its `messages`; each answer lists the `sources` it was given |
 | `PATCH /v1/conversations/<id>`, `DELETE /v1/conversations/<id>` | Rename a conversation (body `{"title": "..."}`); delete it with its messages |
 | `GET /v1/users`, `POST /v1/users` | Admin. List users; create one from `email`, `name`, `password` (8 to 72 characters), `role` (`user` by default, or `admin`) and `tags` (tag ids) |
 | `PATCH /v1/users/<id>`, `DELETE /v1/users/<id>` | Admin. Change a user's `name`, `password`, `role` or `tags` (only the fields sent); delete a user |

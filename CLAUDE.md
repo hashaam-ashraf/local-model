@@ -116,7 +116,7 @@ app/services/*   Logic. Every model, index, file and database call lives here.
 ### Conversation rules that must hold
 
 - A client sends only its own new message (`MessageRequest` in `app/schemas/conversations.py`); the history is read from the database and the system prompt is always built on the server.
-- A conversation belongs to one user. Every read and write goes through `get_conversation`, which reports someone else's conversation as missing (404); only admins reach other users' conversations.
+- A conversation belongs to one user. Every read and write goes through `get_conversation`, which reports someone else's conversation as missing (404). This holds for admins too: nobody reaches another user's conversations through the api.
 - A message and its answer are saved together once the reply has streamed, so a failed reply leaves nothing behind. Creating a conversation saves no message; an untitled one takes its title from the first message.
 - `KB_RULES` (`app/constants/prompts.py`) is appended to `SYSTEM_PROMPT`, with only the retrieved sections — never the whole knowledge base.
 - A user's search is filtered by their tags inside the index query, never afterwards; a user gets untagged sections plus those sharing one of their tags, so a tag restricts a file and no tags opens it to everyone (sections indexed before tags existed count as untagged). Only admins search without a filter. Tags a request names can narrow this, never widen it, and leave the untagged sections out.
