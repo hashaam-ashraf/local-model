@@ -29,13 +29,14 @@ def list_files(
 def upload_files(
     files: list[UploadFile],
     tags: list[UUID] = Form([]),
+    folder: str = Form(""),
     settings: Settings = Depends(get_settings),
     db: Session = Depends(get_db),
     llm: LLM = Depends(get_llm),
     store: Store = Depends(get_store),
 ):
     uploads = [(f.filename or "", f.file.read(file_service.MAX_UPLOAD_BYTES + 1)) for f in files]
-    saved = file_service.save_files(settings, db, uploads, tags)
+    saved = file_service.save_files(settings, db, uploads, tags, folder)
     return {"files": saved, "sections": index_pages(settings, db, llm, store, saved)}
 
 

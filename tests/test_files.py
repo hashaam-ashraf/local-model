@@ -1,8 +1,12 @@
+import hashlib
+
 ANON = {"Authorization": ""}
+MONEY = b"# Refunds\n\nA refund takes 5 days.\n\n# Fees\n\nThe fee is 1 percent.\n"
 
 
-def upload(client, *files):
-    return client.post("/v1/files", files=[("files", (name, content)) for name, content in files])
+def upload(client, *files, folder=None):
+    data = {"folder": folder} if folder is not None else None
+    return client.post("/v1/files", files=[("files", (name, content)) for name, content in files], data=data)
 
 
 def ask(client, text):
@@ -26,7 +30,7 @@ def test_list_files(env):
         "total": 1,
         "page": 1,
         "page_size": 50,
-        "files": [{"path": "money.md", "size": 65, "tags": []}],
+        "files": [{"path": "money.md", "size": 65, "sha256": hashlib.sha256(MONEY).hexdigest(), "tags": []}],
     }
 
 
@@ -103,6 +107,34 @@ def test_upload_cannot_write_outside_the_knowledge_base(env):
 
     assert (settings.kb_root / "escape.md").exists()
     assert not (settings.kb_root.parent / "escape.md").exists()
+
+
+def test_upload_into_a_folder_keeps_pages_with_the_same_name_apart(env):
+    client, llm, settings = env
+
+    res = upload(client, ("money.md", b"# Payouts\n\nA payout takes 1 day.\n"), folder="guides/setup")
+
+    assert res.status_code == 201
+    assert res.json() == {"files": ["guides/setup/money.md"], "sections": 1}
+    assert (settings.kb_root / "guides/setup/money.md").read_bytes() == b"# Payouts\n\nA payout takes 1 day.\n"
+    assert (settings.kb_root / "money.md").read_bytes() == MONEY
+    assert [f["path"] for f in client.get("/v1/files").json()["files"]] == ["guides/setup/money.md", "money.md"]
+
+    ask(client, "How long does a payout take?")
+    assert "A payout takes 1 day." in llm.chats[0][1][0]["content"]
+
+    assert client.delete("/v1/files/guides/setup/money.md").status_code == 204
+    assert (settings.kb_root / "money.md").exists()
+
+
+def test_upload_rejects_a_folder_outside_the_knowledge_base(env):
+    client, _, settings = env
+    before = sorted(p.name for p in settings.kb_root.parent.rglob("*"))
+
+    for folder in ["..", "../out", "guides/../..", "/tmp", "guides/", "guides//setup", ".git", "a\\b", "money.md"]:
+        assert upload(client, ("a.md", b"# A\n\nText."), folder=folder).status_code == 400, folder
+
+    assert sorted(p.name for p in settings.kb_root.parent.rglob("*")) == before
 
 
 def test_delete_removes_the_page_from_disk_and_from_answers(env, reindex):

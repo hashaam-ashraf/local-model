@@ -28,7 +28,7 @@ One self-hosted assistant that answers from our own documents without sending da
 
 ### Knowledge base indexing
 
-- Read the markdown pages of the knowledge base from one folder on the server. The folder is filled by uploading pages or by checking out a repo.
+- Read the markdown pages of the knowledge base from one folder on the server. The folder is filled by uploading pages or by checking out a repo. A repo of pages can also keep its own subfolder in step through the endpoints: it compares content hashes with the list, uploads the pages that changed and deletes the ones it no longer has.
 - List, upload, tag and delete pages through endpoints only an admin can call. An upload or a delete updates the index for those pages only, so the next question already uses it.
 - Split each page by heading; one section is one searchable unit.
 - Convert each section to a vector with the embedding model and store it in the search index, with the tags of its page.
@@ -74,7 +74,6 @@ One self-hosted assistant that answers from our own documents without sending da
 
 ## Later
 
-- Pull a knowledge base repo automatically after each merge, and re-index only the pages it changed.
 - Hybrid search (keywords plus vectors), for exact terms such as product names and error codes.
 - An embeddable widget for customer sites, with rate limiting.
 - Handoff to a person (ticket or live agent).

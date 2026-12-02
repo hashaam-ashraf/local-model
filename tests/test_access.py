@@ -1,5 +1,7 @@
 """A user's answers come from untagged files and from files that share one of their tags."""
 
+import hashlib
+
 from app.services import file_service
 
 CARDS = ("cards.md", b"# Cards\n\nA card arrives in 3 days.\n")
@@ -152,7 +154,12 @@ def test_upload_and_rebuild_keep_tags(env, as_user, reindex):
     assert "A card arrives in 3 days." not in given(client, llm, other, question)
     client.delete("/v1/files/cards.md")
     upload(client, CARDS)
-    assert client.get("/v1/files").json()["files"][0] == {"path": "cards.md", "size": 35, "tags": []}
+    assert client.get("/v1/files").json()["files"][0] == {
+        "path": "cards.md",
+        "size": 35,
+        "sha256": hashlib.sha256(CARDS[1]).hexdigest(),
+        "tags": [],
+    }
 
     unknown = "00000000-0000-0000-0000-000000000000"
     bad = client.post("/v1/files", files=[("files", ("new.md", b"# N\n\nText."))], data={"tags": [unknown]})

@@ -98,8 +98,8 @@ docker compose exec api python -m scripts.reindex
 | `GET /v1/users`, `POST /v1/users` | Admin. List users; create one from `email`, `name`, `password` (8 to 72 characters), `role` (`user` by default, or `admin`) and `tags` (tag ids) |
 | `PATCH /v1/users/<id>`, `DELETE /v1/users/<id>` | Admin. Change a user's `name`, `password`, `role` or `tags` (only the fields sent); delete a user |
 | `GET /v1/tags`, `POST /v1/tags`, `DELETE /v1/tags/<id>` | Admin. List tags, create one from a `name` and an optional `description`, delete one (it is taken off every user; refused with a 409 while a file still has it, because an untagged file is open to every user) |
-| `GET /v1/files` | Admin. List the knowledge base pages with their tags |
-| `POST /v1/files` | Admin. Upload one or more markdown pages (multipart field `files`, and `tags` once per tag id) and index them. A page with the same name is replaced, tags included; `sections` in the reply counts the sections of the uploaded pages |
+| `GET /v1/files` | Admin. List the knowledge base pages with their tags and the SHA-256 of their content (`sha256`), so a sync can tell which pages changed |
+| `POST /v1/files` | Admin. Upload one or more markdown pages (multipart field `files`, `tags` once per tag id, and optionally `folder`) and index them. A page with the same path is replaced, tags included; `sections` in the reply counts the sections of the uploaded pages |
 | `PUT /v1/files/<path>` | Admin. Body `{"tags": [...]}` replaces a page's tags |
 | `DELETE /v1/files/<path>` | Admin. Delete a page and remove it from the index |
 | `GET /health` | Liveness check |
@@ -108,7 +108,7 @@ Everything except `login` and `health` needs `Authorization: Bearer <token>`; a 
 
 The four lists (`users`, `tags`, `files`, `conversations`) come 50 at a time: `?page=2&page_size=50` (at most 200). The reply holds `total`, `page`, `page_size` and the items under the list's own name.
 
-Uploads must be UTF-8 `.md` files of at most 5 MB each; they are saved in the top level of `KB_ROOT`.
+Uploads must be UTF-8 `.md` files of at most 5 MB each; they are saved in the top level of `KB_ROOT`, or in `folder` (a path inside it, such as `guides/setup`) when the upload names one. Only the file name of each upload is used.
 
 Backend jobs that only need a model can skip the api and use Ollama as an OpenAI-compatible endpoint at `http://127.0.0.1:11434/v1`.
 

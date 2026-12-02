@@ -8,6 +8,7 @@ from app.schemas.tags import TagResponse
 class FileResponse(BaseModel):
     path: str
     size: int
+    sha256: str
     tags: list[TagResponse]
 
 

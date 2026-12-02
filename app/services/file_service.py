@@ -1,5 +1,7 @@
 """Knowledge base pages on disk and their tags in the database: list, upload, tag and delete."""
 
+import hashlib
+from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -20,23 +22,30 @@ def _rows(db: Session, paths: list[str]) -> dict[str, File]:
     return {row.path: row for row in db.scalars(select(File).where(File.path.in_(paths)))}
 
 
+def _file(name: str, path: Path, tags: list[Tag]) -> dict:
+    content = path.read_bytes()
+    return {"path": name, "size": len(content), "sha256": hashlib.sha256(content).hexdigest(), "tags": tags}
+
+
 def list_files(settings: Settings, db: Session, page: int, page_size: int) -> dict:
     pages = list(list_pages(settings.kb_root).items())
     shown = pages[(page - 1) * page_size : page * page_size]
     rows = _rows(db, [name for name, _ in shown])
-    files = [
-        {"path": name, "size": path.stat().st_size, "tags": rows[name].tags if name in rows else []}
-        for name, path in shown
-    ]
+    files = [_file(name, path, rows[name].tags if name in rows else []) for name, path in shown]
     return {"total": len(pages), "page": page, "page_size": page_size, "files": files}
 
 
-def save_files(settings: Settings, db: Session, uploads: list[tuple[str, bytes]], tag_ids: list[UUID]) -> list[str]:
-    """Save uploaded pages into the top level of the knowledge base folder, with these tags.
+def save_files(
+    settings: Settings, db: Session, uploads: list[tuple[str, bytes]], tag_ids: list[UUID], folder: str = ""
+) -> list[str]:
+    """Save uploaded pages into the knowledge base folder, or into this folder inside it, with these tags.
 
-    A page with the same name is replaced, and so are its tags. Nothing is written unless every file is valid.
+    A page with the same path is replaced, and so are its tags. Nothing is written unless every file is valid.
     """
     tags = tag_service.get_tags(db, tag_ids)
+    # Hidden folders are refused because list_pages skips them, which also rules out "..".
+    if folder and any(not part or part.startswith(".") or "\\" in part or "\0" in part for part in folder.split("/")):
+        raise HTTPException(400, "folder must be a path inside the knowledge base, such as guides/setup")
     pages = {}
     for filename, content in uploads:
         name = filename.replace("\\", "/").rsplit("/", 1)[-1]
@@ -48,9 +57,12 @@ def save_files(settings: Settings, db: Session, uploads: list[tuple[str, bytes]]
             content.decode("utf-8")
         except UnicodeDecodeError:
             raise HTTPException(400, f"{name}: not UTF-8 text")
-        pages[name] = content
+        pages[f"{folder}/{name}" if folder else name] = content
 
-    settings.kb_root.mkdir(parents=True, exist_ok=True)
+    try:
+        (settings.kb_root / folder).mkdir(parents=True, exist_ok=True)
+    except (FileExistsError, NotADirectoryError):
+        raise HTTPException(400, f"{folder}: a file is in the way of this folder")
     rows = _rows(db, list(pages))
     for name, content in pages.items():
         (settings.kb_root / name).write_bytes(content)
@@ -73,7 +85,7 @@ def set_tags(settings: Settings, db: Session, store: Store, path: str, tag_ids: 
     # The index first: if it fails, nothing is committed and the request can simply be repeated.
     store.set_tags([path], [str(tag.id) for tag in row.tags])
     db.commit()
-    return {"path": path, "size": pages[path].stat().st_size, "tags": row.tags}
+    return _file(path, pages[path], row.tags)
 
 
 def delete_file(settings: Settings, db: Session, path: str) -> None:
