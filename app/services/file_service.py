@@ -27,8 +27,8 @@ def _file(name: str, path: Path, tags: list[Tag]) -> dict:
     return {"path": name, "size": len(content), "sha256": hashlib.sha256(content).hexdigest(), "tags": tags}
 
 
-def list_files(settings: Settings, db: Session, page: int, page_size: int) -> dict:
-    pages = list(list_pages(settings.kb_root).items())
+def list_files(settings: Settings, db: Session, page: int, page_size: int, folder: str = "") -> dict:
+    pages = [(name, path) for name, path in list_pages(settings.kb_root).items() if name.startswith(folder and f"{folder}/")]
     shown = pages[(page - 1) * page_size : page * page_size]
     rows = _rows(db, [name for name, _ in shown])
     files = [_file(name, path, rows[name].tags if name in rows else []) for name, path in shown]

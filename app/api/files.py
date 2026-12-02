@@ -19,10 +19,11 @@ router = APIRouter(prefix="/files", tags=["knowledge base"], dependencies=[Depen
 def list_files(
     page: int = Query(1, ge=1),
     page_size: int = Query(PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+    folder: str = Query(""),
     settings: Settings = Depends(get_settings),
     db: Session = Depends(get_db),
 ):
-    return file_service.list_files(settings, db, page, page_size)
+    return file_service.list_files(settings, db, page, page_size, folder)
 
 
 @router.post("", response_model=UploadResponse, status_code=201)

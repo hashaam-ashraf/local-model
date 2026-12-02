@@ -50,6 +50,22 @@ def test_list_files_in_pages(env):
     assert client.get("/v1/files?page_size=201").status_code == 422
 
 
+def test_list_files_in_a_folder(env):
+    client, _, settings = env
+    for name in ["guides/a.md", "guides/setup/b.md", "guides-old/c.md"]:
+        (settings.kb_root / name).parent.mkdir(parents=True, exist_ok=True)
+        (settings.kb_root / name).write_text("# A\n\nText.", encoding="utf-8")
+
+    def listed(folder):
+        body = client.get("/v1/files", params={"folder": folder}).json()
+        return body["total"], [f["path"] for f in body["files"]]
+
+    assert listed("guides") == (2, ["guides/a.md", "guides/setup/b.md"])
+    assert listed("guides/setup") == (1, ["guides/setup/b.md"])
+    assert listed("missing") == (0, [])
+    assert listed("")[0] == 4
+
+
 def test_upload_saves_the_page_and_indexes_it(env):
     client, llm, settings = env
 
