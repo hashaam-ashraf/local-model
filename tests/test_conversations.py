@@ -35,8 +35,9 @@ def test_conversation_is_saved_with_its_messages(env, reindex):
     ]
 
 
-def test_next_message_continues_the_conversation_from_the_stored_history(env):
+def test_next_message_continues_the_conversation_from_the_stored_history(env, reindex):
     client, llm, _ = env
+    reindex()
     conversation_id = start(client, "Hi")
 
     assert send(client, conversation_id, "And the fee?").text == "Hello there"
@@ -51,8 +52,9 @@ def test_next_message_continues_the_conversation_from_the_stored_history(env):
     assert titles(client) == (1, ["Hi"])
 
 
-def test_only_the_latest_messages_are_given_to_the_model(env):
+def test_only_the_latest_messages_are_given_to_the_model(env, reindex):
     client, llm, _ = env
+    reindex()
     conversation_id = start(client, "Question 0")
     for n in range(1, 12):
         send(client, conversation_id, f"Question {n}")

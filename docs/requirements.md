@@ -23,7 +23,7 @@ One self-hosted assistant that answers from our own documents without sending da
 
 ### Assistant settings
 
-- One system prompt, one default model, an optional list of other models a request may choose, the number of sections to retrieve and the allowed browser origins, all set in the environment.
+- One system prompt, one default model, an optional list of other models a request may choose, the number of sections to retrieve, how similar a section must be to count as a match, a list of blocked terms and the allowed browser origins, all set in the environment.
 - A request may name a model from the list; any other model is rejected. Without one, the default model is used.
 
 ### Knowledge base indexing
@@ -53,6 +53,9 @@ One self-hosted assistant that answers from our own documents without sending da
 - A request may name some of the caller's tags to search only those; it can never reach files the caller's own tags do not.
 - Find the sections closest to the latest question among those the caller may see, and give the model only those sections, the system prompt and the conversation.
 - The model must answer only from those sections. When they do not contain the answer it says so and offers a handoff to a person.
+- When no section is similar enough to the question, the model is not asked: the reply is a fixed one. Greetings and thanks are still answered. A message after the first is first rewritten by the model into a question that stands on its own ("And how long does that take?" becomes a question about the thing being discussed), and the search uses that; the answer is still written from the message as the user sent it.
+- A message is checked before the model sees it. One that is too long, contains a blocked term or tries to change or read the assistant's rules gets a fixed reply. The answer is checked while it streams, a few words behind what is shown, and is stopped if it repeats the assistant's instructions, names the sections it was given or contains a blocked term.
+- A refused message and a stopped answer are not saved, so they are never given to the model later. A question that matched nothing is saved like any other.
 - A client can never send system instructions or earlier messages; it sends only its own new message.
 - Each answer is saved with the sections it was given, for review. A message and its answer are saved once the reply has finished, so a failed reply leaves nothing behind.
 
@@ -67,7 +70,7 @@ One self-hosted assistant that answers from our own documents without sending da
 
 - Endpoints to list, upload, tag and delete knowledge base pages; uploads and deletes index only the pages they touch.
 - An admin seeded at startup, and scripts to add pages already on disk to the database and rebuild the index.
-- Streaming chat endpoint with retrieval.
+- Streaming chat endpoint with retrieval, and guardrails on the question, the search and the answer.
 - Conversations stored per user, with endpoints to list, read, rename and delete them.
 - Users with two roles, logins, and tags that limit which files a user's answers come from.
 - Docker Compose with the API, Ollama, Qdrant and Postgres.

@@ -46,9 +46,9 @@ def test_conversation_uses_the_matching_section(env, reindex):
     assert messages[1:] == [{"role": "user", "content": "How long does a refund take?"}]
 
 
-def test_conversation_before_indexing_tells_the_model_nothing_matched(env):
+def test_small_talk_reaches_the_model_without_a_matching_section(env):
     client, llm, _ = env
-    assert ask(client, "What is the fee?").status_code == 200
+    assert ask(client, "Hello!").text == "Hello there"
     assert "(no section matched this question)" in llm.chats[0][1][0]["content"]
 
 

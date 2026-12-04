@@ -1,5 +1,6 @@
 """Conversations: answering a message (retrieval, prompt building, streaming) and the stored history."""
 
+import logging
 from collections.abc import Iterator
 from uuid import UUID
 
@@ -8,14 +9,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
-from app.constants.conversations import MAX_HISTORY, TITLE_LENGTH
-from app.constants.prompts import KB_RULES
+from app.constants.conversations import MAX_HISTORY, REWRITE_HISTORY, REWRITE_LENGTH, TITLE_LENGTH
+from app.constants.guardrails import BLOCKED_REPLY, HOLD, MAX_MESSAGE, NO_MATCH_REPLY
+from app.constants.prompts import KB_RULES, REWRITE_PROMPT
 from app.constants.roles import ADMIN
 from app.core.database import paginate
 from app.models import Conversation, Message, User
+from app.services import guard_service
 from app.services.kb_service import Section
 from app.services.llm_service import LLM
 from app.services.store_service import Store
+
+logger = logging.getLogger(__name__)
 
 
 def allowed_models(settings: Settings) -> list[str]:
@@ -69,6 +74,18 @@ def build_messages(settings: Settings, sections: list[Section], history: list[di
     return [{"role": "system", "content": system}, *history]
 
 
+def search_text(llm: LLM, model: str, history: list[dict], message: str) -> str:
+    """The message as a question that stands on its own, written by the model from the messages before it.
+
+    "And how long does that take?" finds nothing useful by itself. The result is only searched with: the model
+    that answers is given the message as the user wrote it.
+    """
+    earlier = "\n".join(f"{m['role'].title()}: {m['content'][:REWRITE_LENGTH]}" for m in history[-REWRITE_HISTORY:])
+    request = f"Conversation:\n{earlier}\n\nNew message: {message}\nReply:"
+    messages = [{"role": "system", "content": REWRITE_PROMPT}, {"role": "user", "content": request}]
+    return "".join(llm.stream_chat(model, messages)).strip()[:MAX_MESSAGE] or message
+
+
 def search_tags(user: User, requested: list[UUID] | None) -> list[str] | None:
     """The tag ids a search is limited to; None means no limit. A user never reaches past their own tags.
 
@@ -94,20 +111,23 @@ def stream_answer(
     """Answer the next message of a conversation.
 
     The message and its answer are saved together once the reply has streamed, so a failed reply leaves nothing.
+    A message or an answer that fails a guardrail check gets a fixed reply and is not saved either, so it is
+    never given to the model as history.
     """
+    refused = guard_service.refusal(settings, message)
+    if refused:
+        logger.warning("Refused a message from user %s", user.id)
+        return iter([refused])
+
     conversation_id, position, untitled = conversation.id, len(conversation.messages), not conversation.title
     history = [{"role": m.role, "content": m.content} for m in conversation.messages]
-    history.append({"role": "user", "content": message})
+    model = model or settings.default_model
 
-    sections = store.search(llm.embed([message])[0], settings.top_k, search_tags(user, tags), untagged=tags is None)
-    messages = build_messages(settings, sections, history[-MAX_HISTORY:])
+    def search(text: str) -> list[Section]:
+        vector = llm.embed([text])[0]
+        return store.search(vector, settings.top_k, search_tags(user, tags), tags is None, settings.min_score)
 
-    def generate():
-        parts = []
-        for piece in llm.stream_chat(model or settings.default_model, messages):
-            parts.append(piece)
-            yield piece
-        sources = [f"{s.page} | {s.heading}" for s in sections]
+    def save(answer: str, sources: list[str]) -> None:
         # The request's own session is gone once the reply has streamed, so this opens one.
         with sessions() as db:
             if untitled:
@@ -118,10 +138,37 @@ def stream_answer(
                     conversation_id=conversation_id,
                     position=position + 1,
                     role="assistant",
-                    content="".join(parts),
+                    content=answer,
                     sources=sources,
                 )
             )
             db.commit()
+
+    small_talk = guard_service.is_small_talk(message)
+    sections = search(search_text(llm, model, history, message) if history and not small_talk else message)
+    if not sections and not small_talk:
+
+        def no_match():
+            yield NO_MATCH_REPLY
+            save(NO_MATCH_REPLY, [])
+
+        return no_match()
+
+    history.append({"role": "user", "content": message})
+    messages = build_messages(settings, sections, history[-MAX_HISTORY:])
+
+    def generate():
+        answer, shown = "", 0
+        for piece in llm.stream_chat(model, messages):
+            answer += piece
+            if not guard_service.answer_ok(settings, answer, sections):
+                logger.warning("Stopped an answer to user %s", user.id)
+                yield ("\n\n" if shown else "") + BLOCKED_REPLY
+                return
+            if len(answer) - HOLD > shown:
+                yield answer[shown : len(answer) - HOLD]
+                shown = len(answer) - HOLD
+        yield answer[shown:]
+        save(answer, [f"{s.page} | {s.heading}" for s in sections])
 
     return generate()

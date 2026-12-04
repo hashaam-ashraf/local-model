@@ -17,13 +17,14 @@ def upload(client, file, *tags):
 
 
 def given(client, llm, headers, text, **extra):
-    """The system prompt the model got for this question."""
+    """The system prompt the model got for this question; empty when nothing matched and it was not asked."""
+    asked = len(llm.chats)
     conversation_id = client.post("/v1/conversations", headers=headers).json()["id"]
     send = client.post(
         f"/v1/conversations/{conversation_id}/messages", json={"message": text, **extra}, headers=headers
     )
     assert send.status_code == 200
-    return llm.chats[-1][1][0]["content"]
+    return llm.chats[-1][1][0]["content"] if len(llm.chats) > asked else ""
 
 
 def test_untagged_files_are_for_everyone(env, as_user, reindex):
@@ -43,7 +44,7 @@ def test_user_without_the_tag_gets_nothing_from_a_tagged_file(env, as_user, rein
 
     assert "A refund takes 5 days." in given(client, llm, client.headers, REFUND)
     for headers in [other, none]:
-        assert "(no section matched this question)" in given(client, llm, headers, REFUND)
+        assert given(client, llm, headers, REFUND) == ""
 
 
 def test_user_gets_only_files_with_one_of_their_tags(env, as_user, reindex):
@@ -131,7 +132,7 @@ def test_requested_tags_narrow_the_search_but_never_widen_it(env, as_user, reind
     assert "The daily limit is 500." in given(client, llm, user, "What is the limit?")
     assert "The daily limit is 500." not in given(client, llm, user, "What is the limit?", tags=[billing])
     assert "A refund takes 5 days." in given(client, llm, user, REFUND, tags=[billing])
-    assert "(no section matched this question)" in given(client, llm, user, REFUND, tags=[cards])
+    assert given(client, llm, user, REFUND, tags=[cards]) == ""
     assert "A card arrives in 3 days." in given(client, llm, client.headers, REFUND, tags=[cards])
 
 

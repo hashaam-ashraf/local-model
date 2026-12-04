@@ -26,7 +26,7 @@ app/
   models/        SQLAlchemy models: User, Tag, File, Conversation, Message and the user_tags / file_tags tables
   services/      Logic — retrieval, prompt building, users, tags, model calls, the search index, the conversation log
   core/          Cross-cutting: FastAPI dependencies, the login and admin checks, database, security
-  constants/     Shared prompt rules and limits
+  constants/     Shared prompt rules, guardrail patterns and fixed replies, and limits
 tests/           pytest suite (harness in tests/conftest.py)
 alembic/         Migrations
 scripts/         init.sh (runs before the api starts), create_database (the database in DATABASE_URL, if missing), seed_admin (the admin from ADMIN_EMAIL / ADMIN_PASSWORD), import_files (rows for pages already on disk), reindex (full rebuild)
@@ -71,6 +71,9 @@ When writing tests:
 - Point `Settings` at `tmp_path` for `kb_root`, so nothing touches the real folder.
 - For anything tags decide, assert that a restricted section is absent from what the model was given, as `tests/test_access.py` does.
 - Assert on what the model was given (`llm.chats`, `llm.embedded`), not only on the reply — the fake always answers the same.
+- A new way of getting round the guardrails is added to `MISUSE` in `tests/test_guardrails.py`, and must fail there before the fix.
+- The fake model repeats a follow-up unchanged when asked to rewrite it; set `llm.rewritten` for another result and read the requests from `llm.rewrites`, which are kept out of `llm.chats`.
+- The harness sets `min_score=0`, so any indexed section matches; a test of the threshold sets `settings.min_score` itself.
 - When you change behaviour, update or add the tests that cover it and run them.
 
 There is **no linter or formatter** configured.
@@ -102,15 +105,16 @@ app/services/*   Logic. Every model, index, file and database call lives here.
 
 **Models** (`app/models/`): every model extends `AbstractModel` (`id`, `created_at`, `updated_at`). A schema change needs an Alembic migration in the same change.
 
-**Config** (`app/config.py`): `Settings` is a Pydantic model whose fields are read from the upper-cased environment variable of the same name (`Settings.from_env()`); list fields (`MODELS`, `ALLOWED_ORIGINS`) are comma-separated there. Add new env vars here, to `env.example` and to the settings table in `readme.md`.
+**Config** (`app/config.py`): `Settings` is a Pydantic model whose fields are read from the upper-cased environment variable of the same name (`Settings.from_env()`); list fields (`MODELS`, `ALLOWED_ORIGINS`, `BLOCKED_TERMS`) are comma-separated there. Add new env vars here, to `env.example` and to the settings table in `readme.md`.
 
 **Services** (`app/services/`):
 - `user_service` — login, and the admin's list, create, update and delete of users. Services commit their own work. List queries go through `paginate` (`app/core/database.py`).
 - `tag_service` — tags; deleting one takes it off every user, and is refused while a file still has it.
 - `kb_service` — splits markdown pages into `Section`s by heading (the heading trail is kept, fenced code is not parsed for headings, hidden folders are skipped) and indexes them: `rebuild_index` for everything (only the reindex script calls it), `index_pages` for the pages an upload or delete touched. `list_pages` decides which files count as pages; listing, indexing and deleting all go through it. `page_tags` reads tag ids by page from the database, and every section is indexed with the tag ids of its page.
 - `file_service` — lists, saves, tags and deletes pages in `KB_ROOT`. The folder decides which pages exist; a `File` row only holds a page's tags, so a page without a row is simply untagged. `import_files` (run by the script) adds the missing rows and copies the database's tags onto the index. Uploads are validated as a batch before any is written (`.md`, UTF-8, at most `MAX_UPLOAD_MB`), and only the file name of an upload is used, saved in the top level or in the upload's `folder` (a validated path inside `KB_ROOT`), so nothing can be written outside the folder. The list carries each page's `sha256`, which is what a sync compares. A delete must match a listed page.
-- `store_service` — `Store`, the only code that talks to Qdrant, bound to the one collection; `reset` drops it, `add` and `remove` change it a page at a time, `set_tags` relabels a page's sections without embedding, and `search` takes the tag ids to filter on (`None` for no limit).
+- `store_service` — `Store`, the only code that talks to Qdrant, bound to the one collection; `reset` drops it, `add` and `remove` change it a page at a time, `set_tags` relabels a page's sections without embedding, and `search` takes the tag ids to filter on (`None` for no limit) and the score a section must reach.
 - `llm_service` — `LLM`, the only code that talks to the model server: `embed` and `stream_chat`.
+- `guard_service` — the guardrail checks, on text alone: `refusal` gives the fixed reply to a message the model must not see (too long, a blocked term, an attempt on the rules; patterns in `app/constants/guardrails.py`), `is_small_talk` says which messages need no matching section, and `answer_ok` fails an answer that repeats the instructions, quotes the label of a section it was given or holds a blocked term.
 - `conversation_service` — `stream_answer` finds the sections closest to the new message among those the caller's tags allow (`search_tags`), builds the messages from the stored history and streams the reply, saving the message and its answer in a session of its own once the stream ends. Also the list, create, get, rename and delete of conversations.
 
 ### Conversation rules that must hold
@@ -118,6 +122,10 @@ app/services/*   Logic. Every model, index, file and database call lives here.
 - A client sends only its own new message (`MessageRequest` in `app/schemas/conversations.py`); the history is read from the database and the system prompt is always built on the server.
 - A conversation belongs to one user. Every read and write goes through `get_conversation`, which reports someone else's conversation as missing (404). This holds for admins too: nobody reaches another user's conversations through the api.
 - A message and its answer are saved together once the reply has streamed, so a failed reply leaves nothing behind. Creating a conversation saves no message; an untitled one takes its title from the first message.
+- The model's instructions are only the first guardrail; nothing may depend on the model obeying them. A message is checked before anything else (`guard_service.refusal`), and a refused one reaches neither the embedding model nor the chat model.
+- A question with no section scoring `MIN_SCORE` or more gets `NO_MATCH_REPLY` without a model call, unless it is small talk (a message made only of the words in `SMALL_TALK`). A message after the first, small talk excepted, is rewritten by the model into a question that stands on its own (`search_text`, `REWRITE_PROMPT`) before the search. The rewrite is only searched with; the answering model is given the message as written.
+- An answer is streamed `HOLD` characters behind the model and checked on every piece, so one that fails is stopped before the failing text is shown.
+- A refused message and a stopped answer are not saved, so they never return to the model as history. A no-match reply is saved, with no sources.
 - `KB_RULES` (`app/constants/prompts.py`) is appended to `SYSTEM_PROMPT`, with only the retrieved sections — never the whole knowledge base.
 - A user's search is filtered by their tags inside the index query, never afterwards; a user gets untagged sections plus those sharing one of their tags, so a tag restricts a file and no tags opens it to everyone (sections indexed before tags existed count as untagged). Only admins search without a filter. Tags a request names can narrow this, never widen it, and leave the untagged sections out.
 - Nothing may quietly leave a file untagged: a tag still on a file cannot be deleted (409).

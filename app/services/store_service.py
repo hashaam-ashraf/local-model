@@ -66,10 +66,13 @@ class Store:
         if pages and self.exists():
             self.client.set_payload(self.collection, payload={"tags": tags}, points=self._pages(pages))
 
-    def search(self, vector: list[float], limit: int, tags: list[str] | None, untagged: bool) -> list[Section]:
+    def search(
+        self, vector: list[float], limit: int, tags: list[str] | None, untagged: bool, min_score: float = 0
+    ) -> list[Section]:
         """The closest sections carrying one of the tags, and with `untagged` those carrying none.
 
         None for tags searches everything. A section indexed before tags existed counts as untagged.
+        Sections less similar to the question than `min_score` are left out.
         """
         if not self.exists():
             return []
@@ -81,5 +84,7 @@ class Store:
             if not allowed:
                 return []
             only = Filter(should=allowed)
-        hits = self.client.query_points(self.collection, query=vector, limit=limit, query_filter=only).points
+        hits = self.client.query_points(
+            self.collection, query=vector, limit=limit, query_filter=only, score_threshold=min_score or None
+        ).points
         return [Section(hit.payload["page"], hit.payload["heading"], hit.payload["text"]) for hit in hits]

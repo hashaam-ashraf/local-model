@@ -7,6 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.config import Settings
+from app.constants.prompts import REWRITE_PROMPT
 from app.core.database import Base
 from app.core.security import create_token
 from app.main import create_app
@@ -21,12 +22,18 @@ class FakeLLM:
     def __init__(self):
         self.embedded = []
         self.chats = []
+        self.rewrites = []  # the requests to complete a follow-up question
+        self.rewritten = None  # what such a request returns; None repeats the message unchanged
 
     def embed(self, texts):
         self.embedded += texts
         return [[0.01 + text.lower().count(word) for word in WORDS] for text in texts]
 
     def stream_chat(self, model, messages):
+        if messages[0]["content"] == REWRITE_PROMPT:
+            self.rewrites.append((model, messages[1]["content"]))
+            yield self.rewritten or messages[1]["content"].rsplit("New message: ", 1)[1].removesuffix("\nReply:")
+            return
         self.chats.append((model, messages))
         yield "Hello"
         yield " there"
@@ -47,6 +54,7 @@ def env(tmp_path):
         models=["tiny-model"],
         system_prompt="You are the demo assistant.",
         top_k=1,
+        min_score=0,
     )
     engine = create_engine(f"sqlite:///{tmp_path / 'db.sqlite'}")
     Base.metadata.create_all(engine)

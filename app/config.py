@@ -14,6 +14,8 @@ class Settings(BaseModel):
     embedding_model: str = "bge-m3"
     system_prompt: str = "You are a helpful assistant. Be concise and practical."
     top_k: int = 5  # sections given to the model per question
+    min_score: float = 0.7  # similarity below which a section does not match the question; 0 for no limit
+    blocked_terms: list[str] = []  # words and phrases refused in a question and stopped in an answer
     allowed_origins: list[str] = []  # sites allowed to call the api from a browser
     qdrant_url: str = "http://qdrant:6333"
     collection: str = "kb"  # the Qdrant collection holding the index
@@ -23,7 +25,7 @@ class Settings(BaseModel):
     admin_email: str = ""  # the admin seeded at startup; none is seeded while either is empty
     admin_password: str = ""
 
-    @field_validator("models", "allowed_origins", mode="before")
+    @field_validator("models", "allowed_origins", "blocked_terms", mode="before")
     @classmethod
     def split(cls, value):
         """The environment holds a list as comma-separated text."""

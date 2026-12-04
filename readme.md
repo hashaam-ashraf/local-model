@@ -55,6 +55,8 @@ All in `.env` (see `env.example`); restart the api after a change.
 | `SYSTEM_PROMPT` | Who the assistant is. The knowledge base rules are added to it on the server |
 | `DEFAULT_MODEL`, `MODELS` | The model used for chat, and a comma-separated list of others a request may name |
 | `TOP_K` | Sections given to the model per question (5 by default) |
+| `MIN_SCORE` | How similar (0 to 1) a section must be to the question to count as a match (0.7 by default). A question with no match gets a fixed reply and the model is not asked. The right value depends on `EMBEDDING_MODEL` and the documents; `0` accepts any section |
+| `BLOCKED_TERMS` | Comma-separated words and phrases that are refused in a question and stopped in an answer (none by default) |
 | `ALLOWED_ORIGINS` | Comma-separated sites allowed to call the api from a browser |
 | `KB_ROOT`, `COLLECTION` | The folder of pages and the Qdrant collection that indexes it |
 | `EMBEDDING_MODEL` | Must be the same for indexing and questions; changing it means `python -m scripts.reindex` |
