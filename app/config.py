@@ -14,7 +14,7 @@ class Settings(BaseModel):
     embedding_model: str = "bge-m3"
     system_prompt: str = "You are a helpful assistant. Be concise and practical."
     top_k: int = 5  # sections given to the model per question
-    min_score: float = 0.7  # similarity below which a section does not match the question; 0 for no limit
+    min_score: float = 0.7  # a question matches nothing unless a section is this similar to it; 0 for no limit
     blocked_terms: list[str] = []  # words and phrases refused in a question and stopped in an answer
     allowed_origins: list[str] = []  # sites allowed to call the api from a browser
     qdrant_url: str = "http://qdrant:6333"

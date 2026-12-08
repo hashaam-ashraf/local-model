@@ -125,7 +125,7 @@ def stream_answer(
 
     def search(text: str) -> list[Section]:
         vector = llm.embed([text])[0]
-        return store.search(vector, settings.top_k, search_tags(user, tags), tags is None, settings.min_score)
+        return store.search(vector, text, settings.top_k, search_tags(user, tags), tags is None, settings.min_score)
 
     def save(answer: str, sources: list[str]) -> None:
         # The request's own session is gone once the reply has streamed, so this opens one.
@@ -145,7 +145,9 @@ def stream_answer(
             db.commit()
 
     small_talk = guard_service.is_small_talk(message)
-    sections = search(search_text(llm, model, history, message) if history and not small_talk else message)
+    sections = []
+    if not small_talk:
+        sections = search(search_text(llm, model, history, message) if history else message)
     if not sections and not small_talk:
 
         def no_match():

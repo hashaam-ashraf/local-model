@@ -13,7 +13,7 @@ from app.core.security import create_token
 from app.main import create_app
 from app.services.kb_service import rebuild_index
 from app.models import User
-from app.services.store_service import Store
+from app.services.store_service import PLAIN_WORDS, Store
 
 WORDS = ["refund", "fee", "card", "limit"]
 
@@ -65,7 +65,7 @@ def env(tmp_path):
         db.commit()
         token = create_token(settings.secret_key, admin.id)
     llm = FakeLLM()
-    client = TestClient(create_app(settings, llm, Store(QdrantClient(":memory:"), "kb"), sessions))
+    client = TestClient(create_app(settings, llm, Store(QdrantClient(":memory:"), "kb", PLAIN_WORDS), sessions))
     client.headers["Authorization"] = f"Bearer {token}"
     return client, llm, settings
 

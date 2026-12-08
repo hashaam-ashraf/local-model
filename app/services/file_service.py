@@ -117,6 +117,7 @@ def import_files(settings: Settings, db: Session, store: Store, tag_names: list[
     db.commit()
 
     store.index_tags()
+    store.index_words()
     by_page = page_tags(db)
     groups: dict[tuple[str, ...], list[str]] = {}
     for page in pages:

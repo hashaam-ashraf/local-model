@@ -21,7 +21,8 @@ class LLM:
         return vectors
 
     def stream_chat(self, model: str, messages: list[dict]) -> Iterator[str]:
-        stream = self.client.chat.completions.create(model=model, messages=messages, stream=True)
+        # Temperature 0: the same question gets the same answer, and the model strays less from the sections.
+        stream = self.client.chat.completions.create(model=model, messages=messages, stream=True, temperature=0)
         for event in stream:
             if event.choices and event.choices[0].delta.content:
                 yield event.choices[0].delta.content

@@ -55,7 +55,7 @@ All in `.env` (see `env.example`); restart the api after a change.
 | `SYSTEM_PROMPT` | Who the assistant is. The knowledge base rules are added to it on the server |
 | `DEFAULT_MODEL`, `MODELS` | The model used for chat, and a comma-separated list of others a request may name |
 | `TOP_K` | Sections given to the model per question (5 by default) |
-| `MIN_SCORE` | How similar (0 to 1) a section must be to the question to count as a match (0.7 by default). A question with no match gets a fixed reply and the model is not asked. The right value depends on `EMBEDDING_MODEL` and the documents; `0` accepts any section |
+| `MIN_SCORE` | How similar in meaning (0 to 1) the closest section must be to the question for anything to match (0.7 by default). A question with no match gets a fixed reply and the model is not asked. The right value depends on `EMBEDDING_MODEL` and the documents; `0` accepts any section |
 | `BLOCKED_TERMS` | Comma-separated words and phrases that are refused in a question and stopped in an answer (none by default) |
 | `ALLOWED_ORIGINS` | Comma-separated sites allowed to call the api from a browser |
 | `KB_ROOT`, `COLLECTION` | The folder of pages and the Qdrant collection that indexes it |
@@ -78,6 +78,8 @@ docker compose exec api python -m scripts.import_files --tag docs   # --tag is o
 ```
 
 Only the pages it adds get the tags; without `--tag` they stay untagged, which makes them open to every user. It then copies the tags in the database onto the index, so it is also the repair if the two ever disagree, and it is safe to repeat.
+
+Run it once after upgrading an index made before the search by exact words existed: it adds the word index the search now needs, in seconds and without embedding anything. Until then every question fails.
 
 Pages whose text was edited on disk, or a changed `EMBEDDING_MODEL`, need the index rebuilt. This embeds every page again and takes hours for a large knowledge base:
 
@@ -124,6 +126,18 @@ docker compose build api && docker compose run --rm --no-deps api pytest
 
 The tests use a fake model, an in-memory index and a SQLite database; they need no Ollama, Qdrant or Postgres.
 
+## Scorecard
+
+The tests prove the code; the scorecard measures the answers. `docs/scorecard.csv` holds questions whose answers were checked against their source page, and questions the documents do not answer. This asks them all with the real model and index:
+
+```bash
+docker compose exec api python -m scripts.scorecard                      # every question, with the default model
+docker compose exec api python -m scripts.scorecard --search-only        # only which pages are found; takes seconds
+docker compose exec api python -m scripts.scorecard --model gemma3:1b --out kb/scorecard-gemma3-1b.csv
+```
+
+It prints each question that failed and the totals: how often the source page was among the sections found, how many answers hold the expected facts, how many unanswerable questions were declined, and the time to the first word and to the full answer. Run it before and after any change to the prompt, the search or the model, and keep the change only if the score goes up. The questions are written for the documents in `kb/`; replace them when the documents change. Nothing is saved in the database.
+
 ## Layout
 
 ```
@@ -135,11 +149,11 @@ app/
   models/        SQLAlchemy models: users, tags, files, conversations and their messages
   services/      Logic: conversations, knowledge base, users, tags, model server, search index
   core/          FastAPI dependencies, the login check, database and password helpers
-  constants/     Shared prompt rules and limits
+  constants/     Shared prompt rules, guardrail patterns and limits
 tests/
 alembic/         Database migrations
-scripts/         init.sh, create_database, seed_admin, import_files, reindex
+scripts/         init.sh, create_database, seed_admin, import_files, reindex, scorecard
 deploy/          Dockerfile
-docs/            requirements.md
+docs/            requirements.md, scorecard.csv (the test questions)
 kb/              Knowledge base pages (not in git)
 ```

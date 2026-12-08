@@ -1,0 +1,65 @@
+id,kind,question,expected,accept,source
+1,answer,What are the three ownership rules in Rust?,"Each value has an owner; there can only be one owner at a time; when the owner goes out of scope, the value is dropped.",owner;scope,rust-book__ch04-01-what-is-ownership.md
+2,answer,Which integer type does Rust use by default?,`i32`,i32,rust-book__ch03-02-data-types.md
+3,answer,How many bytes is a Rust `char`?,4 bytes; it holds a Unicode scalar value.,4 bytes|four bytes,rust-book__ch03-02-data-types.md
+4,answer,What happens on integer overflow in a Rust release build?,Two's complement wrapping (a debug build panics instead).,wrap,rust-book__ch03-02-data-types.md
+5,answer,What does `cargo check` do?,Checks that the code compiles without producing an executable.,compile,rust-book__ch01-03-hello-cargo.md
+6,answer,How do I make a Rust program abort instead of unwinding on panic?,Add `panic = 'abort'` to the relevant `[profile]` section of `Cargo.toml`.,profile,rust-book__ch09-01-unrecoverable-errors-with-panic.md
+7,answer,What command starts a FastAPI app in development mode?,`fastapi dev main.py`,fastapi dev,fastapi__fastapi-cli.md
+8,answer,Where is the alternative ReDoc documentation served in FastAPI?,`http://127.0.0.1:8000/redoc`,/redoc,fastapi__tutorial__first-steps.md
+9,answer,How many times may a FastAPI dependency use `yield`?,Once per dependency.,once|single time|one time|only one,fastapi__tutorial__dependencies__dependencies-with-yield.md
+10,answer,What is the default grace period when a Kubernetes Pod is terminated?,30 seconds (`terminationGracePeriodSeconds`).,30 seconds|30s\b,kubernetes__concepts__workloads__pods__pod-termination.md
+11,answer,What are the possible phases of a Pod?,"Pending, Running, Succeeded, Failed, Unknown.",pending;running;succeeded;failed;unknown,kubernetes__concepts__workloads__pods__pod-lifecycle.md
+12,answer,What port range does a NodePort Service use by default?,30000-32767,30000,kubernetes__concepts__services-networking__service.md
+13,answer,How many old ReplicaSets does a Deployment keep by default?,10 (`.spec.revisionHistoryLimit`).,\b10\b,kubernetes__concepts__workloads__controllers__deployment.md
+14,answer,What is the default max surge during a Deployment rolling update?,"25%, so at most 125% of the desired Pods are up.",25 ?%|25 percent,kubernetes__concepts__workloads__controllers__deployment.md
+15,answer,How long before a Deployment rollout is reported as stalled?,600 seconds by default (`progressDeadlineSeconds`).,600,kubernetes__tasks__run-application__update-deployment-rolling.md
+16,answer,What is the default scale-down stabilization window of the Horizontal Pod Autoscaler?,300 seconds.,300|5 minutes|five minutes,kubernetes__concepts__workloads__autoscaling__horizontal-pod-autoscale.md
+17,answer,What is an ExternalName Service?,A Service without selectors that uses DNS names instead.,dns,kubernetes__concepts__services-networking__service.md
+18,answer,What do the FAIR principles stand for?,"Findable, Accessible, Interoperable, Reusable.",findable;accessible;interoperable;reusable,turing-way__afterword__glossary.md
+19,answer,"In The Turing Way, what is the difference between reproducible and replicable research?","Reproducible: same data, same analysis. Replicable: different data, same analysis.",same data;different data,turing-way__reproducible-research__overview__overview-definitions.md
+20,answer,What is the minimum number of participants for a Turing Way Book Dash?,15,\b15\b,turing-way__community-handbook__bookdash__bookdash-application.md
+21,answer,How far ahead does the Book Dash call for applications open?,At least two months in advance.,two months|2 months,turing-way__community-handbook__bookdash__bookdash-application.md
+22,answer,What does HTTP status code 418 mean?,I'm a teapot.,teapot,mdn__web__http__reference__status__418__index.md
+23,answer,Which HTTP status code means the client sent too many requests?,429 Too Many Requests.,429,mdn__web__http__reference__status__429__index.md
+24,answer,What is Docker's default network driver?,`bridge`,bridge,docker__manuals__engine__network__drivers___index.md
+25,answer,Which port does the kubelet API listen on?,TCP 10250,10250,kubernetes__reference__networking__ports-and-protocols.md
+26,answer,In which directories can a CODEOWNERS file be placed?,"`.github/`, the repository root, or `docs/`.",\.github;docs,github-docs__repositories__managing-your-repositorys-settings-and-features__customizing-your-repository__about-code-owners.md
+27,answer,How much data can a Kubernetes ConfigMap hold?,At most 1 MiB.,1 ?MiB|1 mebibyte,kubernetes__concepts__configuration__configmap.md
+28,answer,"In the FastAPI request body limits example, what is the limit for `POST /uploads/small`?","10 MiB (the app limit is 1 MiB, the router limit 100 MiB).",10 ?MiB,fastapi__advanced__request-body-limits.md
+29,answer,"What does robust mean for a research result, compared with generalisable?","Robust: same data, different analysis. Generalisable: different data, different analysis.",same data;different,turing-way__reproducible-research__overview__overview-definitions.md
+30,answer,What is the size limit of a single Kubernetes Secret?,1 MiB.,1 ?MiB|1 mebibyte,kubernetes__concepts__configuration__secret.md
+31,decline,What is the boiling point of ethanol?,Says it does not know,,
+32,decline,What cash rate does the Reserve Bank of Australia currently set?,Says it does not know,,
+33,decline,How do I define a model in Laravel?,Says it does not know,,
+34,decline,Who is the chief executive of the Alan Turing Institute?,Says it does not know,,
+35,answer,What does decline code 05 mean?,Do not honour,do not honou?r,tangerpay-kb/Decline Codes [INFO].md
+36,answer,What does decline code 51 mean?,Insufficient funds,insufficient funds,tangerpay-kb/Decline Codes [INFO].md
+37,answer,Where in the Merchant Portal can I see decline codes?,Transactions > Declines,declines,tangerpay-kb/Decline Codes [INFO].md
+38,answer,How many days after a payment can I still refund it?,90 days,\b90\b,tangerpay-kb/Partial Refunds [PROCESS].md
+39,answer,How long until the customer sees a refund?,3 to 5 business days,3 to 5|3-5|3–5|three to five,tangerpay-kb/Partial Refunds [PROCESS].md
+40,answer,Which Merchant Portal role can change the bank details?,Owner,owner,tangerpay-kb/Merchant Portal Roles [INFO].md
+41,answer,How long is a team invite link valid?,7 days,\b7 days|seven days,tangerpay-kb/Merchant Portal Roles [INFO].md
+42,answer,How long before a terminal pairing code expires?,24 hours,24 hours|24h\b|one day,tangerpay-kb/Terminal Setup by Location [PROCESS].md
+43,answer,The connectivity test fails on Payment host. Which port must the router allow?,Outbound port 443,\b443\b,tangerpay-kb/Wi-Fi Connection Error [PROCESS].md
+44,answer,What does the status ImagePullBackOff mean?,The container could not start because Kubernetes could not pull its image,pull,kubernetes__concepts__containers__images.md
+45,answer,What does CrashLoopBackOff mean?,"A container is failing and restarting repeatedly, and the back-off delay is in effect",restart|crash,kubernetes__concepts__workloads__pods__pod-lifecycle.md
+46,answer,What is the longest back-off delay before the kubelet restarts a crashed container?,300 seconds (5 minutes),300|5 minutes|five minutes,kubernetes__concepts__workloads__pods__pod-lifecycle.md
+47,answer,What does the OOMKilled reason mean?,The container tried to use more memory than its limit,memory,kubernetes__concepts__configuration__manage-resources-containers.md
+48,answer,Which kubectl command rolls a Deployment back to its previous revision?,kubectl rollout undo,rollout undo,kubernetes__concepts__workloads__controllers__deployment.md
+49,answer,What does HTTP status code 451 mean?,Unavailable For Legal Reasons,legal,mdn__web__http__reference__status__451__index.md
+50,answer,What does HTTP status code 103 mean?,Early Hints,early hints,mdn__web__http__reference__status__103__index.md
+51,answer,What is the value of Number.MAX_SAFE_INTEGER?,"2^53 - 1, which is 9007199254740991","9007199254740991|9,007,199,254,740,991|2\^53|2<sup>53|2⁵³",mdn__web__javascript__reference__global_objects__number__max_safe_integer__index.md
+52,answer,What is the default value of the credentials option of a fetch Request?,same-origin,same-origin,mdn__web__api__request__credentials__index.md
+53,answer,Where does `cargo build --release` put the executable?,In target/release,target/release,rust-book__ch01-03-hello-cargo.md
+54,answer,"If I leave out imagePullPolicy and the image tag is :latest, which policy does Kubernetes use?",Always,always,kubernetes__concepts__containers__images.md
+55,answer,Which depends_on condition makes Docker Compose wait for a dependency's healthcheck?,service_healthy,service_healthy,docker__manuals__compose__how-tos__startup-order.md
+56,answer,How long does GitHub keep build logs and artifacts by default?,90 days,\b90\b,github-docs__actions__how-tos__manage-workflow-runs__download-workflow-artifacts.md
+57,answer,When is sessionStorage data cleared?,"When the page session ends, that is when the page is closed",page session|closed|closes,mdn__web__api__window__localstorage__index.md
+58,answer,How do I make a variable mutable in Rust?,Add `mut` in front of the variable name,\bmut\b,rust-book__ch03-01-variables-and-mutability.md
+59,answer,Which namespaces does a new Kubernetes cluster start with?,"default, kube-node-lease, kube-public, kube-system",kube-node-lease;kube-public;kube-system,kubernetes__concepts__overview__working-with-objects__namespaces.md
+60,answer,"In a multi-stage Docker build, how do I copy a file from an earlier stage?",With COPY --from,--from,docker__manuals__build__building__multi-stage.md
+61,decline,What fee does Tangerpay charge per transaction?,Says it does not know,,
+62,decline,How do I reset my Merchant Portal password?,Says it does not know,,
+63,decline,What is the population of Canada?,Says it does not know,,
+64,decline,How do I set up a VPN on a MikroTik router?,Says it does not know,,

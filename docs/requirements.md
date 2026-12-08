@@ -51,7 +51,7 @@ One self-hosted assistant that answers from our own documents without sending da
 - A conversation belongs to the user who created it and is stored with all its messages. It is created empty, then messages are sent to it. The caller sends only the new message and the reply is streamed; the earlier messages are read from the database.
 - Everyone, admins included, can list, read, rename and delete only their own conversations. Deleting a user deletes their conversations.
 - A request may name some of the caller's tags to search only those; it can never reach files the caller's own tags do not.
-- Find the sections closest to the latest question among those the caller may see, and give the model only those sections, the system prompt and the conversation.
+- Find the sections that best fit the latest question among those the caller may see, by meaning and by exact words (so product names, commands and error codes are found), and give the model only those sections, the system prompt and the conversation.
 - The model must answer only from those sections. When they do not contain the answer it says so and offers a handoff to a person.
 - When no section is similar enough to the question, the model is not asked: the reply is a fixed one. Greetings and thanks are still answered. A message after the first is first rewritten by the model into a question that stands on its own ("And how long does that take?" becomes a question about the thing being discussed), and the search uses that; the answer is still written from the message as the user sent it.
 - A message is checked before the model sees it. One that is too long, contains a blocked term or tries to change or read the assistant's rules gets a fixed reply. The answer is checked while it streams, a few words behind what is shown, and is stopped if it repeats the assistant's instructions, names the sections it was given or contains a blocked term.
@@ -71,16 +71,16 @@ One self-hosted assistant that answers from our own documents without sending da
 - Endpoints to list, upload, tag and delete knowledge base pages; uploads and deletes index only the pages they touch.
 - An admin seeded at startup, and scripts to add pages already on disk to the database and rebuild the index.
 - Streaming chat endpoint with retrieval, and guardrails on the question, the search and the answer.
+- A scorecard: test questions with checked answers and a script that asks them and scores the result.
 - Conversations stored per user, with endpoints to list, read, rename and delete them.
 - Users with two roles, logins, and tags that limit which files a user's answers come from.
 - Docker Compose with the API, Ollama, Qdrant and Postgres.
 
 ## Later
 
-- Hybrid search (keywords plus vectors), for exact terms such as product names and error codes.
 - An embeddable widget for customer sites, with rate limiting.
 - Handoff to a person (ticket or live agent).
-- A test set of real questions, run against both the local model and OpenAI.
+- Run the scorecard against OpenAI as well as the local model.
 - Access keys for backend callers.
 - Voice (speech-to-text and text-to-speech).
 

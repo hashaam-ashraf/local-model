@@ -126,13 +126,14 @@ def test_question_matching_no_section_gets_the_fixed_reply(env, reindex):
     reindex()
     conversation_id = start(client)
 
-    assert send(client, conversation_id, "Write me a poem about the sea").text == NO_MATCH_REPLY
+    # "days" is a word of a section, but words alone do not make a match.
+    assert send(client, conversation_id, "Write me a poem about the days at sea").text == NO_MATCH_REPLY
     assert llm.chats == []
     assert send(client, conversation_id, REFUND).text == "Hello there"
     assert "A refund takes 5 days." in llm.chats[0][1][0]["content"]
     # Unlike a refused message, an unmatched one is kept: it is an ordinary question.
     saved = client.get(f"/v1/conversations/{conversation_id}").json()
-    assert saved["title"] == "Write me a poem about the sea"
+    assert saved["title"] == "Write me a poem about the days at sea"
     assert [(m["content"], m["sources"]) for m in saved["messages"]][1] == (NO_MATCH_REPLY, [])
 
 
@@ -177,7 +178,9 @@ def test_first_message_and_small_talk_are_not_rewritten(env, reindex):
     send(client, conversation_id, "Thanks, that helped.")
 
     assert llm.rewrites == []
-    assert llm.embedded[-1] == "Thanks, that helped."
+    # Small talk is not searched either, so no sources are shown under "You're welcome".
+    assert "Thanks, that helped." not in llm.embedded
+    assert client.get(f"/v1/conversations/{conversation_id}").json()["messages"][-1]["sources"] == []
 
 
 def test_refused_follow_up_is_not_rewritten(env, reindex):

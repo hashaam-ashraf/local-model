@@ -1,4 +1,4 @@
-"""Search index: one Qdrant collection. Each section carries the tag ids of its page."""
+"""Search index: one Qdrant collection, searched by meaning and by exact words. Each section carries the tag ids of its page."""
 
 from dataclasses import asdict
 from uuid import uuid4
@@ -8,21 +8,41 @@ from qdrant_client.models import (
     Distance,
     FieldCondition,
     Filter,
+    Fusion,
+    FusionQuery,
     IsEmptyCondition,
+    Language,
     MatchAny,
     PayloadField,
     PayloadSchemaType,
     PointStruct,
+    Prefetch,
+    SnowballParams,
+    TextIndexParams,
+    TextQuery,
     VectorParams,
 )
 
 from app.services.kb_service import Section
 
+CANDIDATES = 20  # sections taken from each of the two searches before they are merged
+PLAIN_WORDS = TextIndexParams(type="text", tokenizer="word", lowercase=True, scoring=True)
+# Word endings and common words are ignored, so "restarting" finds "restart" and "what is the" finds nothing.
+WORDS = TextIndexParams(
+    type="text",
+    tokenizer="word",
+    lowercase=True,
+    scoring=True,
+    stopwords=Language.ENGLISH,
+    stemmer=SnowballParams(type="snowball", language="english"),
+)
+
 
 class Store:
-    def __init__(self, client: QdrantClient, collection: str):
+    def __init__(self, client: QdrantClient, collection: str, words: TextIndexParams = WORDS):
         self.client = client
         self.collection = collection
+        self.words = words  # tests pass PLAIN_WORDS, the only kind the in-memory Qdrant can search
 
     def exists(self) -> bool:
         return self.client.collection_exists(self.collection)
@@ -41,6 +61,7 @@ class Store:
             # Removing a page filters on it; without an index that scans the whole collection.
             self.client.create_payload_index(self.collection, "page", PayloadSchemaType.KEYWORD)
             self.index_tags()
+            self.index_words()
         self.client.upsert(
             self.collection,
             points=[
@@ -61,18 +82,30 @@ class Store:
         if self.exists():
             self.client.create_payload_index(self.collection, "tags", PayloadSchemaType.KEYWORD)
 
+    def index_words(self) -> None:
+        """Lets the section text be searched by its words; a collection made before that needs this once.
+
+        Nothing is embedded: Qdrant reads the text the sections already carry.
+        """
+        if self.exists():
+            self.client.create_payload_index(self.collection, "text", self.words)
+
     def set_tags(self, pages: list[str], tags: list[str]) -> None:
         """Relabel the indexed sections of these pages. Nothing is embedded again."""
         if pages and self.exists():
             self.client.set_payload(self.collection, payload={"tags": tags}, points=self._pages(pages))
 
     def search(
-        self, vector: list[float], limit: int, tags: list[str] | None, untagged: bool, min_score: float = 0
+        self, vector: list[float], text: str, limit: int, tags: list[str] | None, untagged: bool, min_score: float = 0
     ) -> list[Section]:
-        """The closest sections carrying one of the tags, and with `untagged` those carrying none.
+        """The sections that best fit the question, among those carrying one of the tags and, with `untagged`,
+        those carrying none. None for tags searches everything; a section indexed before tags existed counts
+        as untagged.
 
-        None for tags searches everything. A section indexed before tags existed counts as untagged.
-        Sections less similar to the question than `min_score` are left out.
+        Two searches are merged: by meaning (the vector) and by the words of the text, which finds names,
+        commands and codes that mean nothing to the embedding model. Words alone match almost any message,
+        so whether anything fits at all is decided by meaning: nothing is returned unless a section is at
+        least `min_score` similar to the question.
         """
         if not self.exists():
             return []
@@ -84,7 +117,18 @@ class Store:
             if not allowed:
                 return []
             only = Filter(should=allowed)
+        closest = self.client.query_points(
+            self.collection, query=vector, limit=1, query_filter=only, score_threshold=min_score or None
+        )
+        if not closest.points:
+            return []
         hits = self.client.query_points(
-            self.collection, query=vector, limit=limit, query_filter=only, score_threshold=min_score or None
+            self.collection,
+            prefetch=[
+                Prefetch(query=vector, filter=only, limit=CANDIDATES),
+                Prefetch(query=TextQuery(text=text), using="text", filter=only, limit=CANDIDATES),
+            ],
+            query=FusionQuery(fusion=Fusion.RRF),
+            limit=limit,
         ).points
         return [Section(hit.payload["page"], hit.payload["heading"], hit.payload["text"]) for hit in hits]
